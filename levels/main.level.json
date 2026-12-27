@@ -1,0 +1,91 @@
+{
+  "schema": "summer.three.level.v1",
+  "name": "anatomy",
+  "template": "blank",
+  "spawn": {
+    "position": [
+      0,
+      0.8,
+      3.0
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ]
+  },
+  "camera": {
+    "position": [
+      9.0,
+      8.0,
+      11.0
+    ],
+    "target": [
+      0,
+      0.7,
+      0
+    ],
+    "fov": 48
+  },
+  "environment": {
+    "background": "#899daf",
+    "fogColor": "#899daf",
+    "fogNear": 20,
+    "fogFar": 60,
+    "sun": {
+      "color": "#ffe2bd",
+      "intensity": 2.0,
+      "position": [
+        6,
+        10,
+        6
+      ]
+    },
+    "hemisphere": {
+      "skyColor": "#9eb8ff",
+      "groundColor": "#282520",
+      "intensity": 0.85
+    },
+    "rimLight": {
+      "color": "#a898ff",
+      "intensity": 0.7,
+      "position": [
+        -6,
+        4,
+        -6
+      ]
+    }
+  },
+  "entities": [
+    {
+      "id": "ground_plane",
+      "name": "GroundPlane",
+      "kind": "box",
+      "tags": [
+        "ground"
+      ],
+      "position": [
+        0,
+        -0.2,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "params": {
+        "width": 10,
+        "height": 0.4,
+        "depth": 10,
+        "color": "#c9bba9",
+        "roughness": 0.9
+      }
+    }
+  ]
+}
