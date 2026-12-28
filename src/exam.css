@@ -16,7 +16,7 @@
   scrollbar-width: thin;
 }
 .an-panel.exam.show { display: flex; flex-direction: column; overflow: hidden }
-.an-panel.exam:has(.exam-card) { gap: 14px; height: 710px }
+.an-panel.exam:has(.exam-card) { gap: 14px; width: min(96%, 890px); height: 860px }
 .an-panel.exam > :is(.an-head, .exam-section, .exam-nav, .exam-top) { flex-shrink: 0 }
 .an-panel.exam .an-head h1 { font-size: clamp(20px, 4vw, 29px) }
 .exam-section, .exam-top, .exam-nav { display: flex; align-items: center; gap: 12px }
@@ -51,10 +51,11 @@
 .exam-item span { font-size: 13px; font-variant-numeric: tabular-nums; color: #9eafd1 }
 .exam-item:is(:hover, :focus) { background: #20394c; border-color: var(--mint); outline: none }
 .exam-card {
+  --card-inset: clamp(14px, 3vw, 24px);
   flex: 1;
   line-height: 1.55;
   font-size: 16px;
-  padding: clamp(14px, 3vw, 24px);
+  padding: var(--card-inset);
   overflow: auto;
   overscroll-behavior: contain;
   background: #151f39;
@@ -66,10 +67,60 @@
   overflow-wrap: anywhere;
 }
 .an-panel .exam-card h1 { margin: 6px 0 16px; font-size: clamp(21px, 3vw, 26px); line-height: 1.22 }
-.exam-summary { margin: 0; padding-left: 14px; border-left: 3px solid var(--mint); color: #dcfff6 }
 .exam-card dl { margin: 0 }
-.exam-card dt { color: #95d7ff; font-weight: 700; margin-top: 18px; line-height: 1.35 }
-.exam-card dd { margin: 4px 0 0 }
+.exam-card dt { color: #95d7ff; font-weight: 700 }
+.exam-card dd { margin: 0 }
+.exam-brief > div {
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-top: 1px solid #ffffff1a;
+  line-height: 1.4;
+}
+.exam-brief dd { display: grid; align-content: start; gap: 4px }
+.exam-full { margin: 6px 0 16px }
+.exam-full summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #73ebce55;
+  border-radius: 10px;
+  background: #73ebce0d;
+  color: var(--mint);
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.exam-full summary::-webkit-details-marker { display: none }
+.exam-full summary:hover { background: #73ebce1c }
+.exam-full summary:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px }
+@media (min-height: 521px) {
+  .exam-full[open] summary {
+    position: sticky;
+    top: calc(8px - var(--card-inset));
+    background: #193444;
+    box-shadow: 0 -3px 0 9px #151f39;
+  }
+  .exam-full footer a { scroll-margin-top: 64px }
+}
+.exam-full summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.exam-full[open] summary::after { transform: translateY(2px) rotate(225deg) }
+.exam-full[open] summary span:first-child, .exam-full:not([open]) summary span:last-child { display: none }
+.exam-summary { margin: 16px 0 0; padding-left: 14px; border-left: 3px solid var(--mint); color: #dcfff6 }
+.exam-full dt { margin-top: 18px; line-height: 1.35 }
+.exam-full dd { margin-top: 4px }
+.exam-card .atlas { margin-bottom: 0 }
 .exam-books {
   display: flex;
   flex-wrap: wrap;
@@ -80,6 +131,7 @@
   color: #bcc9e6;
   font-size: 14px;
 }
+.exam-books a { color: #95d7ff }
 .exam-web { margin-top: 16px; background: #ffd1660c; padding: 14px; border-radius: 12px }
 .exam-web h2 { margin: 0; color: #ffda84; font-size: 16px; line-height: 1.35 }
 .exam-web p { margin: 10px 0 4px }
@@ -99,6 +151,10 @@
   .exam-index { grid-template-columns: minmax(0, 1fr) }
   .exam-top { gap: 8px }
   .exam-top strong { font-size: 16px }
+  .an-panel.exam:has(.exam-card) { padding: 9px; gap: 8px }
+  .exam-card { --card-inset: 12px }
+  .an-panel .exam-card h1 { margin-bottom: 12px; font-size: 20px }
+  .exam-brief > div { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 7px 0; line-height: 1.35 }
 }
 @media (max-height: 520px) {
   .an-panel.exam.show { padding: 8px 12px }

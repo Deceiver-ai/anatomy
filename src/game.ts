@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { QUESTIONS, TOPICS, type Question, type TopicId } from './data';
 import { SortMode } from './sort';
-import { examCount, examHtml } from './exam';
+import { examCount, examHtml, examIllustrationClick, onExamToggle } from './exam';
 import { RunnerMode, type RunnerSound } from './runner';
 import {
   DUEL_TITLE,
@@ -670,6 +670,7 @@ export class Game {
     this.promptEl = ui.querySelector('.an-prompt')!;
     this.bannerEl = ui.querySelector('.an-banner')!;
     this.menuEl = ui.querySelector('[data-panel="menu"]')!;
+    this.menuEl.addEventListener('toggle', onExamToggle, true);
     this.reviewEl = ui.querySelector('[data-panel="review"]')!;
     this.overEl = ui.querySelector('[data-panel="over"]')!;
     ui.addEventListener('click', (e) => this.onUiClick(e));
@@ -789,6 +790,7 @@ export class Game {
     if (this.phase === 'menu') {
       if ((this.view === 'exam' || this.view === 'home') && field?.tagName === 'BUTTON' && (k === 'Enter' || k === 'Space')) return;
       if (this.view === 'exam') {
+        if (this.menuEl.querySelector('.atlas dialog[open]')) return;
         if (k === 'Escape') {
           if (this.examIndex === null) this.openView('home');
           else this.openExamCard(null);
@@ -861,6 +863,7 @@ export class Game {
     else if (act === 'menu') this.showMenu();
     else if (act === 'view') this.openView((el.dataset.view as MenuView) ?? 'home');
     else if (act === 'exam') this.openExamCard(el.dataset.index === undefined ? null : Number(el.dataset.index));
+    else if (act === 'atlas' && this.examIndex !== null) examIllustrationClick(el, this.examIndex);
     else if (act === 'sort') this.startSort(el.dataset.id);
     else if (act === 'sortAgain') this.sort.again();
     else if (act === 'sortNext') this.sort.next();
