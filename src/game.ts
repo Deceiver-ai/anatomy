@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { QUESTIONS, TOPICS, type Question, type TopicId } from './data';
 import { SortMode } from './sort';
+import { examCount, examHtml } from './exam';
 import { RunnerMode, type RunnerSound } from './runner';
 import {
   DUEL_TITLE,
@@ -30,6 +31,8 @@ export interface GameHost {
 }
 
 type Phase = 'menu' | 'intro' | 'wave' | 'review' | 'over' | 'sort' | 'runner';
+type MenuView = 'home' | 'ninja' | 'gates' | 'sort' | 'duel' | 'exam';
+const MENU_VIEWS: MenuView[] = ['ninja', 'gates', 'sort', 'duel', 'exam'];
 
 interface Card {
   term: string;
@@ -391,6 +394,27 @@ const STYLE = `
 .an-touch .an-btn.small{padding:10px 14px;font-size:14px}
 .an-touch .an-chip{padding:10px 10px 12px;font-size:14px}
 .an-touch .an-btn:active,.an-touch .an-chip:active,.an-menubtn:active{transform:scale(.96);filter:brightness(1.2)}
+.an-panel.home{width:min(94%,680px);padding:20px 22px 22px}
+.an-homehead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.an-homehead h1{margin:0}
+.an-modes{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.an-mode{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:clamp(140px,26vh,210px);padding:16px 10px;border-radius:22px;border:2px solid color-mix(in srgb,var(--c) 70%,transparent);background:radial-gradient(circle at 50% 28%,color-mix(in srgb,var(--c) 34%,#0c1022),#0c1022 78%);color:#fff;font-family:inherit;cursor:pointer;touch-action:manipulation;transition:transform .12s,box-shadow .12s}
+.an-mode:hover{transform:translateY(-3px);box-shadow:0 10px 30px color-mix(in srgb,var(--c) 38%,transparent)}
+.an-mode:active{transform:scale(.97)}
+.an-mode .ic{font-size:clamp(48px,10vh,76px);line-height:1;filter:drop-shadow(0 4px 12px #000a)}
+.an-mode b{font-size:clamp(19px,2.8vw,24px);font-weight:900}
+.an-mode small{color:#c3cdee;font-size:13px;font-weight:600}
+.an-mode .badge{position:absolute;top:10px;right:12px;min-width:26px;height:26px;border-radius:13px;background:#ff4757;color:#fff;font-weight:900;font-size:15px;line-height:26px;animation:anbadge 1s ease-in-out infinite alternate}
+@keyframes anbadge{to{transform:scale(1.18)}}
+.an-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.an-head h1{margin:0}
+.an-ui .an-btn.an-back{font-size:20px;padding:6px 14px;line-height:1}
+.an-label{font-weight:800;color:#dbe4ff;font-size:14px;margin-right:2px}
+@media (orientation:landscape) and (max-height:520px){
+.an-modes{grid-template-columns:repeat(4,1fr);gap:10px}
+.an-mode{min-height:130px}
+.an-homehead{margin-bottom:10px}
+}
 @media (max-width:640px){
 .an-hud{flex-wrap:wrap;gap:6px 10px}
 .an-prompt{order:3;flex-basis:100%;max-width:none}
@@ -461,6 +485,8 @@ export class Game {
   private runner!: RunnerMode;
   private duel: Duel | null = readDuelFromUrl();
   private duelActive = false;
+  private view: MenuView = this.duel ? 'duel' : 'home';
+  private examIndex: number | null = null;
   private rng: () => number = Math.random;
   private playerName = loadName();
 
@@ -667,6 +693,9 @@ export class Game {
     this.on(window, 'pointerup', (e) => this.onPointerUp(e as PointerEvent));
     this.on(window, 'pointercancel', (e) => this.onPointerUp(e as PointerEvent));
     this.on(window, 'keydown', (e) => this.onKey(e as KeyboardEvent));
+    this.on(document, 'fullscreenchange', () => {
+      if (this.phase === 'menu') this.renderMenu();
+    });
   }
 
   private toLocal(e: PointerEvent): { x: number; y: number } {
@@ -757,21 +786,69 @@ export class Game {
       if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
       return;
     }
+    if (this.phase === 'menu') {
+      if ((this.view === 'exam' || this.view === 'home') && field?.tagName === 'BUTTON' && (k === 'Enter' || k === 'Space')) return;
+      if (this.view === 'exam') {
+        if (k === 'Escape') {
+          if (this.examIndex === null) this.openView('home');
+          else this.openExamCard(null);
+        } else if (k === 'ArrowRight' || k === 'ArrowLeft') {
+          if (k === 'ArrowRight') this.openExamCard(((this.examIndex ?? -1) + 1) % examCount);
+          else if (this.examIndex !== null && this.examIndex > 0) this.openExamCard(this.examIndex - 1);
+        } else if (k === 'Enter' && this.examIndex === null) {
+          this.openExamCard(0);
+        } else return;
+        e.preventDefault();
+        return;
+      }
+      const digit = /^(Digit|Numpad)([1-5])$/.exec(k);
+      if (digit && this.view === 'home') this.openView(MENU_VIEWS[Number(digit[2]) - 1]);
+      else if (k === 'Space' || k === 'Enter') {
+        this.startView();
+        e.preventDefault();
+      } else if (k === 'Escape' && this.view !== 'home') this.openView('home');
+      else if (k === 'KeyS') this.startSort();
+      else if (k === 'KeyG') this.startRunner(false);
+      return;
+    }
     if (k === 'Space' || k === 'Enter') {
-      if (this.phase === 'menu') this.startRun(false);
-      else if (this.phase === 'review') this.nextWave();
+      if (this.phase === 'review') this.nextWave();
       else if (this.phase === 'over') this.startRun();
       else if (this.phase === 'intro') this.phaseTimer = 0;
       e.preventDefault();
     } else if (k === 'Escape') {
-      if (this.phase !== 'menu') this.showMenu();
-    } else if (k === 'KeyS' && this.phase === 'menu') {
-      this.startSort();
-    } else if (k === 'KeyG' && this.phase === 'menu') {
-      this.startRunner(false);
-    } else if (k === 'KeyR' && this.phase !== 'menu') {
+      this.showMenu();
+    } else if (k === 'KeyR') {
       this.startRun();
     }
+  }
+
+  private openView(view: MenuView): void {
+    this.view = view;
+    this.examIndex = null;
+    this.renderMenu();
+    this.menuEl.scrollTop = 0;
+  }
+
+  private openExamCard(index: number | null): void {
+    const previous = this.examIndex;
+    this.examIndex = index;
+    this.renderMenu();
+    this.menuEl.scrollTop = 0;
+    if (index === null) {
+      const item = this.menuEl.querySelector<HTMLElement>(`.exam-item[data-index="${previous}"]`);
+      item?.focus({ preventScroll: true });
+      item?.scrollIntoView({ block: 'nearest' });
+    } else {
+      this.menuEl.querySelector<HTMLElement>('.exam-card')?.focus({ preventScroll: true });
+    }
+  }
+
+  private startView(): void {
+    if (this.view === 'ninja') this.startRun(false);
+    else if (this.view === 'gates') this.startRunner(false);
+    else if (this.view === 'sort') this.startSort();
+    else if (this.view === 'duel' && this.duel) this.startDuel();
   }
 
   private onUiClick(e: Event): void {
@@ -782,6 +859,8 @@ export class Game {
     if (act === 'start') this.startRun(false);
     else if (act === 'next') this.nextWave();
     else if (act === 'menu') this.showMenu();
+    else if (act === 'view') this.openView((el.dataset.view as MenuView) ?? 'home');
+    else if (act === 'exam') this.openExamCard(el.dataset.index === undefined ? null : Number(el.dataset.index));
     else if (act === 'sort') this.startSort(el.dataset.id);
     else if (act === 'sortAgain') this.sort.again();
     else if (act === 'sortNext') this.sort.next();
@@ -864,13 +943,12 @@ export class Game {
 
   private duelMenuHtml(): string {
     const nameInput = `<label class="an-sub" style="margin:0">Твоё имя <input class="an-name" maxlength="16" value="${escapeHtml(this.playerName)}"></label>`;
-    const create = `<div class="an-row">${nameInput}
-      <button class="an-btn small" data-act="duelNew" data-mode="ninja">Ниндзя: ${DUEL_WAVES} волн ▶</button>
-      <button class="an-btn small" data-act="duelNew" data-mode="gates">Ворота ▶</button></div>`;
     const d = this.duel;
     if (!d) {
-      return `<h3 style="margin-top:16px">⚔ Дуэль с другом</h3>
-        <p class="an-sub" style="margin:0">Сыграй забег и отправь ссылку в чат: у друга будут <b>те же вопросы в том же порядке</b>, и он увидит твой счёт. Темы берутся из выбранных выше, тренировка в дуэли отключена.</p>${create}`;
+      return `<div class="an-row" style="margin-top:0">${nameInput}</div>
+        ${this.topicsHtml(false)}
+        <div class="an-row an-playrow"><button class="an-btn main" data-act="duelNew" data-mode="ninja">Ниндзя: ${DUEL_WAVES} волн ▶</button>
+        <button class="an-btn" data-act="duelNew" data-mode="gates">Ворота ▶</button></div>`;
     }
     const mine = playedScore(d);
     const rivals = d.results.filter((r) => r.name !== this.playerName);
@@ -910,6 +988,7 @@ export class Game {
   }
 
   private startSort(id?: string): void {
+    this.view = 'sort';
     this.clearCards();
     this.hidePanels();
     this.bannerEl.classList.remove('show');
@@ -923,6 +1002,7 @@ export class Game {
 
   private startRunner(asDuel: boolean): void {
     this.duelActive = asDuel && !!this.duel;
+    this.view = this.duelActive ? 'duel' : 'gates';
     this.clearCards();
     this.sort.stop();
     this.ui.classList.remove('sorting');
@@ -983,44 +1063,99 @@ export class Game {
   }
 
   private renderMenu(): void {
+    this.menuEl.classList.toggle('home', this.view === 'home');
+    this.menuEl.classList.toggle('exam', this.view === 'exam');
+    const render = {
+      home: () => this.homeHtml(),
+      ninja: () => this.ninjaHtml(),
+      gates: () => this.gatesHtml(),
+      sort: () => this.sortHtml(),
+      duel: () => this.duelHtml(),
+      exam: () => examHtml(this.examIndex),
+    };
+    this.menuEl.innerHTML = render[this.view]();
+  }
+
+  private fullscreenBtn(): string {
+    const canFull = !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false;
+    if (!canFull) return '';
+    return `<button class="an-btn" data-act="fullscreen">${document.fullscreenElement ? '⤢ Выйти' : '⛶ Во весь экран'}</button>`;
+  }
+
+  private homeHtml(): string {
+    const total = Math.round(TOPICS.reduce((acc, t) => acc + this.mastery(t.id), 0) / TOPICS.length);
+    const tile = (view: MenuView, icon: string, title: string, color: string, stat: string, badge = false): string =>
+      `<button class="an-mode" style="--c:${color}" data-act="view" data-view="${view}">${badge ? '<span class="badge">!</span>' : ''}
+        <span class="ic">${icon}</span><b>${title}</b><small>${stat}</small></button>`;
+    return `<div class="an-homehead"><h1>Анато-Ниндзя</h1>${this.fullscreenBtn()}</div>
+      <div class="an-modes">
+        ${tile('ninja', '🔪', 'Ниндзя', '#ff5d73', `Рекорд ${this.save.best} · освоено ${total}%`)}
+        ${tile('gates', '🚪', 'Ворота', '#4bcffa', `Рекорд ${this.runnerBest()}`)}
+        ${tile('sort', '📦', 'Сортировка', '#ffd166', `Звёзды ${this.sort.totalStars()}`)}
+        ${tile('duel', '⚔️', 'Дуэль', '#a29bfe', this.duel ? 'Тебя вызвали!' : 'С другом по ссылке', !!this.duel)}
+        ${tile('exam', '📖', 'Вопросы Экзамена', '#73ebce', `Итог 10 · ${examCount} карточек`)}
+      </div>`;
+  }
+
+  private modeHead(icon: string, title: string, how: string): string {
+    return `<div class="an-head"><button class="an-btn small an-back" data-act="view" data-view="home" aria-label="К режимам" title="К режимам (Esc)">←</button><h1>${icon} ${title}</h1></div>
+      <p class="an-sub">${how}</p>`;
+  }
+
+  private topicCount(): number {
     const enabled = new Set(this.save.topics);
-    const total = TOPICS.reduce((acc, t) => acc + this.mastery(t.id), 0) / TOPICS.length;
+    return QUESTIONS.filter((q) => enabled.has(q.topic)).length;
+  }
+
+  private topicsHtml(withTraining: boolean): string {
+    const enabled = new Set(this.save.topics);
     const chips = TOPICS.map((t) => {
       const m = this.mastery(t.id);
       const n = QUESTIONS.filter((q) => q.topic === t.id).length;
       return `<button class="an-chip ${enabled.has(t.id) ? '' : 'off'}" style="--c:${t.color}" data-act="topic" data-id="${t.id}" title="${n} вопросов">
         <span class="pct">${m}%</span>${escapeHtml(t.title)}<span class="bar" style="width:${m}%"></span></button>`;
     }).join('');
-    const count = QUESTIONS.filter((q) => enabled.has(q.topic)).length;
-    const canFull = TOUCH && !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false;
-    const fullBtn = canFull
-      ? `<button class="an-btn small" data-act="fullscreen">${document.fullscreenElement ? '⤢ Выйти из полноэкранного' : '⛶ Во весь экран'}</button>`
+    const training = withTraining
+      ? `<button class="an-btn small ${this.save.training ? 'on' : ''}" data-act="training" title="Ошибки не отнимают сердца">${this.save.training ? '✓ Тренировка' : 'Тренировка'}</button>`
       : '';
-    this.menuEl.innerHTML = `
-      <h1>Анато-Ниндзя</h1>
-      <p class="an-sub">Итоговое № 10: кровоснабжение и иннервация конечностей, лимфатическая система (по Привесу).<br>
-      <span class="kb">Зажми кнопку мыши и</span><span class="tch">Веди пальцем по экрану и</span> <b>руби карточки, которые отвечают на вопрос</b>. Ловушки не трогай, правильные не упускай.</p>
-      ${this.duel ? this.duelMenuHtml() : ''}
-      <div class="an-row"><button class="an-btn small" data-act="all">Все темы</button>
-        <button class="an-btn small" data-act="weak">4 самые слабые</button>
-        <button class="an-btn small" data-act="none">Снять все</button>
-        <button class="an-btn small ${this.save.training ? 'on' : ''}" data-act="training">${this.save.training ? '✓ Тренировка: без смерти' : 'Тренировка: без смерти'}</button>${fullBtn}</div>
-      <div class="an-topics">${chips}</div>
+    return `<div class="an-row" style="margin-top:4px"><span class="an-label">Темы</span>
+        <button class="an-btn small" data-act="all">Все</button>
+        <button class="an-btn small" data-act="weak">4 слабые</button>
+        <button class="an-btn small" data-act="none">Снять</button>${training}</div>
+      <div class="an-topics">${chips}</div>`;
+  }
+
+  private ninjaHtml(): string {
+    const count = this.topicCount();
+    return `${this.modeHead('🔪', 'Ниндзя', '<span class="kb">Зажми кнопку мыши и</span><span class="tch">Веди пальцем и</span> руби карточки, которые отвечают на вопрос. Ловушки не трогай, верные не упускай.')}
+      ${this.topicsHtml(true)}
       <div class="an-row an-playrow"><button class="an-btn main" data-act="start" ${count === 0 ? 'disabled' : ''}>Играть ▶</button>
-        <span class="an-sub" style="margin:0">Вопросов: ${count} · Рекорд: ${this.save.best} · Освоено: ${Math.round(total)}%</span></div>
-      ${this.duel ? '' : this.duelMenuHtml()}
-      <h3 style="margin-top:16px">📦 Сортировка по коробкам <span class="an-sub" style="font-weight:600">· звёзды ${this.sort.totalStars()}</span></h3>
-      <p class="an-sub" style="margin:0">Карточка падает — перетащи её в нужную коробку <span class="kb">(или кликни по коробке / клавиши 1–4)</span><span class="tch">(или просто тапни по коробке)</span>. Ошибки возвращаются в колоду.</p>
+        <span class="an-sub" style="margin:0">Вопросов: ${count} · Рекорд: ${this.save.best}</span></div>`;
+  }
+
+  private gatesHtml(): string {
+    const count = this.topicCount();
+    return `${this.modeHead('🚪', 'Ворота', 'Беги в ворота с верным ответом <span class="kb">(A/D, ←/→ или клик)</span><span class="tch">(тап по левой или правой половине)</span>. Не те ворота не откроются… и придёт Рука.')}
+      ${this.topicsHtml(false)}
+      <div class="an-row an-playrow"><button class="an-btn main" data-act="runner" ${count === 0 ? 'disabled' : ''}>Бежать ▶</button>
+        <span class="an-sub" style="margin:0">Вопросов: ${count} · Рекорд: ${this.runnerBest()}</span></div>`;
+  }
+
+  private sortHtml(): string {
+    return `${this.modeHead('📦', 'Сортировка', 'Перетащи падающую карточку в нужную коробку <span class="kb">(клик по коробке или 1–4)</span><span class="tch">(или тапни по коробке)</span>. Выбери набор:')}
       <div class="an-topics">${this.sort.menuChips()}</div>
-      <div class="an-row" style="margin-top:4px"><button class="an-btn small" data-act="sort">Самый слабый набор ▶</button><span class="an-sub kb" style="margin:0">клавиша S</span></div>
-      <h3 style="margin-top:16px">🚪 Беги в верные ворота <span class="an-sub" style="font-weight:600">· рекорд ${this.runnerBest()}</span></h3>
-      <p class="an-sub" style="margin:0">Чувак бежит к двум воротам. Выбери ворота с верным ответом <span class="kb">(A/D, ←/→ или клик)</span><span class="tch">(тап по левой или правой половине экрана)</span>. Не те ворота не откроются… и тогда за ним придёт Рука.</p>
-      <div class="an-row" style="margin-top:4px"><button class="an-btn small" data-act="runner">Бежать ▶</button><span class="an-sub" style="margin:0"><span class="kb">клавиша G · </span>темы те же, что выбраны выше</span></div>
-      <div class="an-hint">% темы растёт, когда каждый её вопрос пройден без ошибок дважды. Ошибки возвращаются чаще.<span class="kb"> Space — старт, Esc — меню, R — заново.</span><span class="tch"> ☰ в углу — выход в меню.</span></div>`;
+      <div class="an-row an-playrow"><button class="an-btn main" data-act="sort">Самый слабый набор ▶</button>
+        <span class="an-sub" style="margin:0">Звёзды: ${this.sort.totalStars()}</span></div>`;
+  }
+
+  private duelHtml(): string {
+    return `${this.modeHead('⚔️', 'Дуэль', 'У тебя и друга <b>те же вопросы в том же порядке</b>. Сыграй и отправь ссылку в чат. В зачёт идёт первая попытка.')}
+      ${this.duelMenuHtml()}`;
   }
 
   private startRun(asDuel = this.duelActive): void {
     this.duelActive = asDuel && !!this.duel;
+    this.view = this.duelActive ? 'duel' : 'ninja';
     const topics = this.activeTopics();
     const pool = QUESTIONS.filter((q) => topics.includes(q.topic));
     if (pool.length === 0) {
@@ -1618,6 +1753,8 @@ export class Game {
     const rect = this.host.mount.getBoundingClientRect();
     return {
       phase: this.phase,
+      menuView: this.phase === 'menu' ? this.view : undefined,
+      examCard: this.phase === 'menu' && this.view === 'exam' && this.examIndex !== null ? this.examIndex + 1 : undefined,
       wave: this.wave,
       score: this.score,
       hearts: this.hearts,

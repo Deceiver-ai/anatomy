@@ -1,0 +1,99 @@
+.an-mode[data-view="exam"] {
+  grid-column: 1 / -1;
+  min-height: 82px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 14px;
+  text-align: left;
+  background: linear-gradient(110deg, #123438, #15333f 50%, #122132);
+}
+.an-mode[data-view="exam"] .ic { grid-row: span 2; font-size: 40px }
+.an-mode[data-view="exam"] b { align-self: end }
+.an-mode[data-view="exam"] small { align-self: start; color: #95ecdc }
+.an-panel.exam {
+  --mint: #73ebce;
+  scrollbar-color: #3a4765 transparent;
+  scrollbar-width: thin;
+}
+.an-panel.exam.show { display: flex; flex-direction: column; overflow: hidden }
+.an-panel.exam:has(.exam-card) { gap: 14px; height: 710px }
+.an-panel.exam > :is(.an-head, .exam-section, .exam-nav, .exam-top) { flex-shrink: 0 }
+.an-panel.exam .an-head h1 { font-size: clamp(20px, 4vw, 29px) }
+.exam-section, .exam-top, .exam-nav { display: flex; align-items: center; gap: 12px }
+.exam-section, .exam-top { color: #bcc9e6; font-size: 14px; font-variant-numeric: tabular-nums }
+.exam-section { padding: 14px 0 10px; border-bottom: 1px solid #ffffff20 }
+.exam-section strong, .exam-top strong { color: var(--mint); font-size: 18px; margin-right: auto }
+.exam-index {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.exam-index h2, .exam-topic { color: var(--mint); font-size: 14px; font-weight: 700 }
+.exam-index h2 { grid-column: 1 / -1; margin: 12px 0 3px }
+.exam-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  text-align: left;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #1b2541;
+  color: inherit;
+  font: 600 15px/1.3 "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.exam-item span { font-size: 13px; font-variant-numeric: tabular-nums; color: #9eafd1 }
+.exam-item:is(:hover, :focus) { background: #20394c; border-color: var(--mint); outline: none }
+.exam-card {
+  flex: 1;
+  padding: clamp(14px, 3vw, 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #151f39;
+  border: 1px solid #35415c;
+  border-radius: 14px;
+  scrollbar-width: thin;
+  user-select: text;
+  -webkit-user-select: text;
+  overflow-wrap: anywhere;
+}
+.an-panel .exam-card h1 { margin: 6px 0 16px; font-size: clamp(21px, 3vw, 26px); line-height: 1.22 }
+.exam-card dl { margin: 0; font-size: 16px; line-height: 1.48 }
+.exam-card dt { color: #95d7ff; font-weight: 700; margin-top: 12px }
+.exam-card dd { margin: 2px 0 0 }
+.exam-card footer { margin-top: 18px; padding-top: 12px; border-top: 1px solid #ffffff22; color: #b6c4df; font-size: 14px }
+.exam-card footer span { display: inline-block }
+.exam-nav .an-btn { flex: 1; min-height: 44px; padding: 8px 4px }
+.exam-nav .an-btn:last-child { background: var(--mint); color: #092a2d }
+@media (max-width: 640px) {
+  .an-panel.home.show { width: calc(100% - 16px); padding: 14px }
+  .an-panel.home .an-homehead { gap: 6px; margin-bottom: 10px }
+  .an-panel.home .an-homehead h1 { font-size: clamp(17px, 5.3vw, 24px) }
+  .an-panel.home .an-homehead .an-btn { font-size: 13px; padding: 6px 8px }
+  .an-panel.home .an-modes { gap: 9px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .an-panel.home .an-mode { min-width: 0; padding: 12px 4px }
+  .an-panel.home .an-mode b { font-size: clamp(16px, 4.7vw, 20px) }
+  .an-panel.home .an-mode small { font-size: 12px }
+  .exam-index { grid-template-columns: minmax(0, 1fr) }
+  .exam-top { gap: 8px }
+  .exam-top strong { font-size: 16px }
+}
+@media (max-height: 520px) {
+  .an-panel.exam.show { padding: 8px 12px }
+  .an-panel.exam:has(.exam-card) { gap: 6px }
+  .exam-section { padding: 2px 0 6px }
+  .an-mode[data-view="exam"] { min-height: 64px; padding: 8px }
+}
+@media (orientation: landscape) and (min-width: 520px) and (max-height: 520px) {
+  .an-panel.home.show { padding: 10px 12px }
+  .an-panel.home .an-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
+  .an-panel.home .an-mode { min-height: 0; padding: 9px 4px }
+  .an-panel.home .an-mode b { font-size: clamp(16px, 2.7vw, 20px) }
+  .an-panel.home .an-mode small { font-size: 12px }
+}
