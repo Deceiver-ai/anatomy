@@ -44,6 +44,7 @@ export function examHtml(index: number | null): string {
   return `<div class="exam-top">
       <button class="an-btn small" data-act="exam" title="Все вопросы (Esc)">← Вопросы</button>
       <strong>Итог 10</strong><span>${index + 1} / ${examCount}</span>
+      <button class="an-btn small exam-build" data-act="build" data-index="${index}">🏗️ Стройка</button>
     </div>
     <article class="exam-card" tabindex="0" aria-labelledby="exam-question">
       <div class="exam-topic">${card.topic}</div>

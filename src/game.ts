@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { QUESTIONS, TOPICS, type Question, type TopicId } from './data';
 import { SortMode } from './sort';
+import { Builder, grabBlock } from './builder';
 import { examCount, examHtml, examIllustrationClick, onExamToggle } from './exam';
 import { RunnerMode, type RunnerSound } from './runner';
 import {
@@ -31,8 +32,8 @@ export interface GameHost {
 }
 
 type Phase = 'menu' | 'intro' | 'wave' | 'review' | 'over' | 'sort' | 'runner';
-type MenuView = 'home' | 'ninja' | 'gates' | 'sort' | 'duel' | 'exam';
-const MENU_VIEWS: MenuView[] = ['ninja', 'gates', 'sort', 'duel', 'exam'];
+type MenuView = 'home' | 'ninja' | 'gates' | 'sort' | 'duel' | 'exam' | 'build';
+const MENU_VIEWS: MenuView[] = ['ninja', 'gates', 'sort', 'duel', 'exam', 'build'];
 
 interface Card {
   term: string;
@@ -487,6 +488,7 @@ export class Game {
   private duelActive = false;
   private view: MenuView = this.duel ? 'duel' : 'home';
   private examIndex: number | null = null;
+  private builder = new Builder(shuffle);
   private rng: () => number = Math.random;
   private playerName = loadName();
 
@@ -671,6 +673,9 @@ export class Game {
     this.bannerEl = ui.querySelector('.an-banner')!;
     this.menuEl = ui.querySelector('[data-panel="menu"]')!;
     this.menuEl.addEventListener('toggle', onExamToggle, true);
+    this.menuEl.addEventListener('pointerdown', e => {
+      if (this.host.isPlaying() && this.view === 'build') grabBlock(e, this.menuEl, i => this.placeBlock(i));
+    });
     this.reviewEl = ui.querySelector('[data-panel="review"]')!;
     this.overEl = ui.querySelector('[data-panel="over"]')!;
     ui.addEventListener('click', (e) => this.onUiClick(e));
@@ -788,7 +793,19 @@ export class Game {
       return;
     }
     if (this.phase === 'menu') {
-      if ((this.view === 'exam' || this.view === 'home') && field?.tagName === 'BUTTON' && (k === 'Enter' || k === 'Space')) return;
+      if ((this.view === 'exam' || this.view === 'home' || this.view === 'build') && field?.tagName === 'BUTTON' && (k === 'Enter' || k === 'Space')) return;
+      if (this.view === 'build') {
+        const digit = /^(Digit|Numpad)([1-3])$/.exec(k);
+        if (k === 'Escape') {
+          if (this.builder.index === null) this.openView('home');
+          else this.openBuilding(null);
+        } else if (digit) this.placeBlock(Number(digit[2]) - 1);
+        else if (k === 'Enter' || k === 'Space') this.menuEl.querySelector<HTMLButtonElement>('.bt-start')?.click();
+        else if (k === 'KeyR') this.menuEl.querySelector<HTMLButtonElement>('[data-act="rebuild"]')?.click();
+        else return;
+        e.preventDefault();
+        return;
+      }
       if (this.view === 'exam') {
         if (this.menuEl.querySelector('.atlas dialog[open]')) return;
         if (k === 'Escape') {
@@ -803,7 +820,7 @@ export class Game {
         e.preventDefault();
         return;
       }
-      const digit = /^(Digit|Numpad)([1-5])$/.exec(k);
+      const digit = /^(Digit|Numpad)([1-6])$/.exec(k);
       if (digit && this.view === 'home') this.openView(MENU_VIEWS[Number(digit[2]) - 1]);
       else if (k === 'Space' || k === 'Enter') {
         this.startView();
@@ -828,11 +845,37 @@ export class Game {
   private openView(view: MenuView): void {
     this.view = view;
     this.examIndex = null;
+    if (view === 'build') this.builder.open(null);
     this.renderMenu();
     this.menuEl.scrollTop = 0;
   }
 
+  private openBuilding(index: number | null, replay = false): void {
+    const previous = this.builder.index;
+    this.view = 'build';
+    this.examIndex = null;
+    this.builder.open(index, replay);
+    this.renderMenu();
+    this.menuEl.scrollTop = 0;
+    if (index === null) {
+      const item = this.menuEl.querySelector<HTMLElement>(`.exam-item[data-index="${previous}"]`);
+      item?.focus({ preventScroll: true });
+      item?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  private placeBlock(index: number): void {
+    const result = this.builder.choose(index);
+    if (!result) return;
+    if (result === 'complete') this.sfx.wave(true);
+    if (result === 'placed') this.sfx.slice(this.builder.built);
+    this.renderMenu();
+    this.menuEl.querySelector('.bt-note')?.scrollIntoView({ block: 'nearest' });
+    if (result === 'complete') this.menuEl.querySelector('.bt-roof')?.scrollIntoView({ block: 'nearest' });
+  }
+
   private openExamCard(index: number | null): void {
+    this.view = 'exam';
     const previous = this.examIndex;
     this.examIndex = index;
     this.renderMenu();
@@ -863,6 +906,14 @@ export class Game {
     else if (act === 'menu') this.showMenu();
     else if (act === 'view') this.openView((el.dataset.view as MenuView) ?? 'home');
     else if (act === 'exam') this.openExamCard(el.dataset.index === undefined ? null : Number(el.dataset.index));
+    else if (act === 'build') this.openBuilding(el.dataset.index ? Number(el.dataset.index) : null);
+    else if (act === 'place') this.placeBlock(Number(el.dataset.index));
+    else if (act === 'rebuild') this.openBuilding(this.builder.index, true);
+    else if (act === 'floor') {
+      this.builder.review(Number(el.dataset.index));
+      this.renderMenu();
+      this.menuEl.querySelector('.bt-note')?.scrollIntoView({ block: 'nearest' });
+    }
     else if (act === 'atlas' && this.examIndex !== null) examIllustrationClick(el, this.examIndex);
     else if (act === 'sort') this.startSort(el.dataset.id);
     else if (act === 'sortAgain') this.sort.again();
@@ -1068,6 +1119,7 @@ export class Game {
   private renderMenu(): void {
     this.menuEl.classList.toggle('home', this.view === 'home');
     this.menuEl.classList.toggle('exam', this.view === 'exam');
+    this.menuEl.classList.toggle('bt', this.view === 'build');
     const render = {
       home: () => this.homeHtml(),
       ninja: () => this.ninjaHtml(),
@@ -1075,6 +1127,7 @@ export class Game {
       sort: () => this.sortHtml(),
       duel: () => this.duelHtml(),
       exam: () => examHtml(this.examIndex),
+      build: () => this.builder.html(),
     };
     this.menuEl.innerHTML = render[this.view]();
   }
@@ -1097,6 +1150,7 @@ export class Game {
         ${tile('sort', '📦', 'Сортировка', '#ffd166', `Звёзды ${this.sort.totalStars()}`)}
         ${tile('duel', '⚔️', 'Дуэль', '#a29bfe', this.duel ? 'Тебя вызвали!' : 'С другом по ссылке', !!this.duel)}
         ${tile('exam', '📖', 'Вопросы Экзамена', '#73ebce', `Итог 10 · ${examCount} карточек`)}
+        ${tile('build', '🏗️', 'Стройка', '#ffb563', `Зданий ${this.builder.count} из ${examCount}`)}
       </div>`;
   }
 
@@ -1758,6 +1812,7 @@ export class Game {
       phase: this.phase,
       menuView: this.phase === 'menu' ? this.view : undefined,
       examCard: this.phase === 'menu' && this.view === 'exam' && this.examIndex !== null ? this.examIndex + 1 : undefined,
+      build: this.phase === 'menu' && this.view === 'build' ? this.builder.getState() : undefined,
       wave: this.wave,
       score: this.score,
       hearts: this.hearts,

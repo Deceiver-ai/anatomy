@@ -23,6 +23,12 @@
 .exam-section, .exam-top { color: #bcc9e6; font-size: 14px; font-variant-numeric: tabular-nums }
 .exam-section { padding: 14px 0 10px; border-bottom: 1px solid #ffffff20 }
 .exam-section strong, .exam-top strong { color: var(--mint); font-size: 18px; margin-right: auto }
+.exam-top .exam-build { color: #ffcd8b; background: #482e31 }
+@media (max-width: 470px) {
+  .exam-top strong { display: none }
+  .exam-top span { flex: 1; text-align: center }
+  .an-ui .exam-top .an-btn.small { padding-inline: 8px; font-size: 13px }
+}
 .exam-index {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
