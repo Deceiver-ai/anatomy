@@ -28,8 +28,21 @@ export function examHtml(index: number | null): string {
     <article class="exam-card" tabindex="0" aria-labelledby="exam-question">
       <div class="exam-topic">${card.topic}</div>
       <h1 id="exam-question">${card.question}</h1>
+      <p class="exam-summary">${card.summary}</p>
       <dl>${card.answer.map(([label, text]) => `<dt>${label}</dt><dd>${text}</dd>`).join('')}</dl>
-      <footer><span>Привес, с. ${card.prives}</span>${card.sapin ? ` · <span>Сапин, т. 3, с. ${card.sapin}</span>` : ''}</footer>
+      <footer>
+        <div class="exam-books">
+          <span>Привес, с. ${card.prives}</span>
+          ${card.sapin ? `<span>Сапин, т. 3, с. ${card.sapin}</span>` : ''}
+        </div>
+        ${card.meduniver ? `<aside class="exam-web">
+          <h2>Дополнение из интернета · MedUniver</h2>
+          ${card.meduniver.map(({ text, title, url }) => `
+            <p>${text}</p>
+            <a href="${url}" target="_blank" rel="noopener noreferrer">${title}&nbsp;↗</a>
+          `).join('')}
+        </aside>` : ''}
+      </footer>
     </article>
     <nav class="exam-nav" aria-label="Карточки">
       <button class="an-btn" data-act="exam" data-index="${index - 1}" ${index === 0 ? 'disabled' : ''}>← Назад</button>
