@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { QUESTIONS, TOPICS, type Question, type TopicId } from './data';
 import { SortMode } from './sort';
 import { Builder, grabBlock } from './builder';
+import { TestBank } from './tests';
 import { examCount, examHtml, examIllustrationClick, onExamToggle } from './exam';
 import { RunnerMode, type RunnerSound } from './runner';
 import {
@@ -32,8 +33,8 @@ export interface GameHost {
 }
 
 type Phase = 'menu' | 'intro' | 'wave' | 'review' | 'over' | 'sort' | 'runner';
-type MenuView = 'home' | 'ninja' | 'gates' | 'sort' | 'duel' | 'exam' | 'build';
-const MENU_VIEWS: MenuView[] = ['ninja', 'gates', 'sort', 'duel', 'exam', 'build'];
+const MENU_VIEWS = ['ninja', 'gates', 'sort', 'duel', 'exam', 'build', 'tests'] as const;
+type MenuView = 'home' | typeof MENU_VIEWS[number];
 
 interface Card {
   term: string;
@@ -489,6 +490,7 @@ export class Game {
   private view: MenuView = this.duel ? 'duel' : 'home';
   private examIndex: number | null = null;
   private builder = new Builder(shuffle);
+  private tests = new TestBank(shuffle);
   private rng: () => number = Math.random;
   private playerName = loadName();
 
@@ -793,6 +795,7 @@ export class Game {
       return;
     }
     if (this.phase === 'menu') {
+      if (this.view === 'tests') return this.tests.key(this.menuEl, e);
       if ((this.view === 'exam' || this.view === 'home' || this.view === 'build') && field?.tagName === 'BUTTON' && (k === 'Enter' || k === 'Space')) return;
       if (this.view === 'build') {
         const digit = /^(Digit|Numpad)([1-3])$/.exec(k);
@@ -820,8 +823,8 @@ export class Game {
         e.preventDefault();
         return;
       }
-      const digit = /^(Digit|Numpad)([1-6])$/.exec(k);
-      if (digit && this.view === 'home') this.openView(MENU_VIEWS[Number(digit[2]) - 1]);
+      const digit = /^(Digit|Numpad)([1-9])$/.exec(k);
+      if (digit && this.view === 'home' && Number(digit[2]) <= MENU_VIEWS.length) this.openView(MENU_VIEWS[Number(digit[2]) - 1]);
       else if (k === 'Space' || k === 'Enter') {
         this.startView();
         e.preventDefault();
@@ -905,6 +908,7 @@ export class Game {
     else if (act === 'next') this.nextWave();
     else if (act === 'menu') this.showMenu();
     else if (act === 'view') this.openView((el.dataset.view as MenuView) ?? 'home');
+    else if (act === 'test' && this.view === 'tests') this.tests.click(this.menuEl, el);
     else if (act === 'exam') this.openExamCard(el.dataset.index === undefined ? null : Number(el.dataset.index));
     else if (act === 'build') this.openBuilding(el.dataset.index ? Number(el.dataset.index) : null);
     else if (act === 'place') this.placeBlock(Number(el.dataset.index));
@@ -1120,6 +1124,7 @@ export class Game {
     this.menuEl.classList.toggle('home', this.view === 'home');
     this.menuEl.classList.toggle('exam', this.view === 'exam');
     this.menuEl.classList.toggle('bt', this.view === 'build');
+    this.menuEl.classList.toggle('tests', this.view === 'tests');
     const render = {
       home: () => this.homeHtml(),
       ninja: () => this.ninjaHtml(),
@@ -1128,6 +1133,7 @@ export class Game {
       duel: () => this.duelHtml(),
       exam: () => examHtml(this.examIndex),
       build: () => this.builder.html(),
+      tests: () => this.tests.html(),
     };
     this.menuEl.innerHTML = render[this.view]();
   }
@@ -1151,6 +1157,7 @@ export class Game {
         ${tile('duel', '⚔️', 'Дуэль', '#a29bfe', this.duel ? 'Тебя вызвали!' : 'С другом по ссылке', !!this.duel)}
         ${tile('exam', '📖', 'Вопросы Экзамена', '#73ebce', `Итог 10 · ${examCount} карточек`)}
         ${tile('build', '🏗️', 'Стройка', '#ffb563', `Зданий ${this.builder.count} из ${examCount}`)}
+        ${tile('tests', '📝', 'База тестов', '#81c7ff', this.tests.caption)}
       </div>`;
   }
 
@@ -1813,6 +1820,7 @@ export class Game {
       menuView: this.phase === 'menu' ? this.view : undefined,
       examCard: this.phase === 'menu' && this.view === 'exam' && this.examIndex !== null ? this.examIndex + 1 : undefined,
       build: this.phase === 'menu' && this.view === 'build' ? this.builder.getState() : undefined,
+      tests: this.phase === 'menu' && this.view === 'tests' ? this.tests.getState() : undefined,
       wave: this.wave,
       score: this.score,
       hearts: this.hearts,
